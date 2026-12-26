@@ -173,9 +173,14 @@ def check_online_version(modid, game_version):
                 if best_release:
                     release = best_release['release']
 
-                    main_file = release['mainfile']
-                    if not main_file.startswith('https://'):
-                        main_file = f"https://mods.vintagestory.at{main_file}"
+                    # Link budujemy z fileid + filename, bo pole 'mainfile' w API
+                    # bywa niepełne (np. "/download//plik.zip" bez ID pliku)
+                    if release.get('fileid') and release.get('filename'):
+                        main_file = f"https://mods.vintagestory.at/download/{release['fileid']}/{release['filename']}"
+                    else:
+                        main_file = release['mainfile']
+                        if not main_file.startswith('https://'):
+                            main_file = f"https://mods.vintagestory.at{main_file}"
 
                     return {
                         'version': release['modversion'],
@@ -234,14 +239,14 @@ def update_mod(mod_info):
             print(f"Błąd podczas tworzenia kopii: {e}")
             return False
     else:
-        # Jeśli pobieranie nie powiodło się, przywracamy starą wersję
-        try:
-            os.rename(f"{old_file}_", old_file)
-            print("Przywrócono poprzednią wersję")
-        except Exception as e:
-            print(f"Błąd podczas przywracania poprzedniej wersji: {e}")
+        # Stara wersja nie była jeszcze ruszana (przemianowanie następuje dopiero
+        # po udanym pobraniu), więc tylko usuwamy ewentualny niepełny plik
+        if os.path.exists(new_filename):
+            os.remove(new_filename)
+            print(f"Usunięto niepełny plik: {new_filename}")
+        print("Poprzednia wersja pozostaje bez zmian")
         return False
-
+    
 def main():
     # Konsola Windows (cp1250) nie obsługuje znaków ✓ ✗ ⚠ - wymuszamy UTF-8
     if hasattr(sys.stdout, 'reconfigure'):
